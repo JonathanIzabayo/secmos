@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SECMOS - Company Bill Payment</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body>
+    <div th:replace="fragments/navbar :: navbar"></div>
+    
+    <div class="container mt-4">
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <h2>🏢 Company Bill Payment</h2>
+                <p class="text-muted">View and pay electricity bills to the company</p>
+            </div>
+            <div class="col-md-6 text-end">
+                <a href="/admin/dashboard" class="btn btn-outline-secondary">Back to Dashboard</a>
+            </div>
+        </div>
+        
+        <!-- Success/Error Messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <!-- Month Selector -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>📅 Select Month</h5>
+            </div>
+            <div class="card-body">
+                <form method="get" class="row">
+                    <div class="col-md-4">
+                        <label>Year</label>
+                        <select name="year" class="form-select">
+                            <option th:each="i : ${#numbers.sequence(2024, 2027)}" 
+                                    th:value="${i}" th:text="${i}"
+                                    th:selected="${i == selectedYear}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label>Month</label>
+                        <select name="month" class="form-select">
+                            <option value="1" th:selected="${selectedMonth == 1}">January</option>
+                            <option value="2" th:selected="${selectedMonth == 2}">February</option>
+                            <option value="3" th:selected="${selectedMonth == 3}">March</option>
+                            <option value="4" th:selected="${selectedMonth == 4}">April</option>
+                            <option value="5" th:selected="${selectedMonth == 5}">May</option>
+                            <option value="6" th:selected="${selectedMonth == 6}">June</option>
+                            <option value="7" th:selected="${selectedMonth == 7}">July</option>
+                            <option value="8" th:selected="${selectedMonth == 8}">August</option>
+                            <option value="9" th:selected="${selectedMonth == 9}">September</option>
+                            <option value="10" th:selected="${selectedMonth == 10}">October</option>
+                            <option value="11" th:selected="${selectedMonth == 11}">November</option>
+                            <option value="12" th:selected="${selectedMonth == 12}">December</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary">View Bill</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Bill Summary -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5>Bill Summary: <span th:text="${monthLabel}"></span></h5>
+            </div>
+            <div class="card-body">
+                <div class="text-end mb-3">
+                    <span th:if="${isPaid}" class="badge bg-success">✅ PAID</span>
+                    <span th:if="${!isPaid}" class="badge bg-danger">⚠️ PENDING</span>
+                </div>
+                
+                <!-- Reference Number Display -->
+                <div th:if="${generatedReferenceNumber != null and !isPaid}" class="alert alert-info text-center">
+                    <strong>📄 Reference Number:</strong> 
+                    <code th:text="${generatedReferenceNumber}" style="font-size: 1.2rem;"></code>
+                    <br>
+                    <small>Use this reference number for manual payment</small>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 text-center">
+                        <div class="border rounded p-3 bg-light">
+                            <h6>⚡ Total Energy</h6>
+                            <h3 th:text="${totalEnergy} + ' kWh'">0.00</h3>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-center">
+                        <div class="border rounded p-3 bg-light">
+                            <h6>💰 Total Cost</h6>
+                            <h3 th:text="${totalCost} + ' RWF'">0.00</h3>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-md-4 text-center">
+                        <h6>Active Users</h6>
+                        <h4 th:text="${userCount}">0</h4>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <h6>Average per User</h6>
+                        <h4 th:text="${totalCostRaw / userCount} + ' RWF'">0</h4>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <h6>Tariff Rate</h6>
+                        <h4>200 RWF/kWh</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Payment Options -->
+        <div th:if="${!isPaid}" class="row">
+            <!-- Stripe Payment -->
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h5>💳 Pay Online with Stripe</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="payment-element"></div>
+                        <div class="alert alert-info small mt-2">
+                            <strong>Test Card:</strong> 4242 4242 4242 4242
+                        </div>
+                        <button id="pay-btn" class="btn btn-success w-100"
+                                th:attr="data-amount=${totalCostRaw}, data-month=${monthKey}, data-reference=${generatedReferenceNumber}">
+                            Pay <span th:text="${totalCost}"></span> RWF
+                        </button>
+                        <div id="loading" class="text-center mt-2" style="display:none;">
+                            <div class="spinner-border spinner-border-sm"></div> Processing...
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Manual Payment -->
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-header bg-secondary text-white">
+                        <h5>📝 Manual Payment</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="post" action="/admin/bill-payment/mark-paid" id="manualPaymentForm">
+                            <input type="hidden" name="billMonth" id="billMonth" th:value="${monthKey}">
+                            <div class="mb-2">
+                                <label>Reference Number</label>
+                                <input type="text" name="referenceNumber" id="referenceNumberInput" 
+                                       class="form-control" placeholder="Enter reference number" required
+                                       th:value="${generatedReferenceNumber}">
+                                <small class="text-muted">Enter the reference number to auto-fill bill details</small>
+                            </div>
+                            <div id="referenceValidation" class="mb-2"></div>
+                            <div class="mb-2">
+                                <label>Bill Month</label>
+                                <input type="text" id="displayBillMonth" class="form-control" readonly>
+                            </div>
+                            <div class="mb-2">
+                                <label>Total Energy (kWh)</label>
+                                <input type="text" id="displayTotalEnergy" class="form-control" readonly>
+                            </div>
+                            <div class="mb-2">
+                                <label>Total Cost (RWF)</label>
+                                <input type="text" id="displayTotalCost" class="form-control" readonly>
+                            </div>
+                            <div class="mb-2">
+                                <label>Payment Status</label>
+                                <input type="text" id="displayStatus" class="form-control" readonly>
+                            </div>
+                            <div class="mb-2">
+                                <label>Notes (Optional)</label>
+                                <input type="text" name="notes" class="form-control" placeholder="Payment notes">
+                            </div>
+                            <button type="submit" id="payManualBtn" class="btn btn-secondary w-100" disabled>
+                                Record Manual Payment
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- User Breakdown -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>👥 User Consumption</h5>
+            </div>
+            <div class="card-body">
+                <div th:if="${userBreakdown.isEmpty()}" class="text-center">No data available</div>
+                <div th:if="${not userBreakdown.isEmpty()}" class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr><th>User</th><th>Energy (kWh)</th><th>Cost (RWF)</th><th>%</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="user : ${userBreakdown}">
+                                <td th:text="${user.fullName}">-</td>
+                                <td th:text="${#numbers.formatDecimal(user.energy, 1, 2)}">-</td>
+                                <td th:text="${#numbers.formatDecimal(user.cost, 1, 2)}">-</td>
+                                <td th:text="${#numbers.formatDecimal(user.cost / totalCostRaw * 100, 1, 2)} + '%'">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Payment History -->
+        <div class="card">
+            <div class="card-header">
+                <h5>📜 Payment History</h5>
+            </div>
+            <div class="card-body">
+                <div th:if="${paymentHistory.isEmpty()}" class="text-center">No payment history</div>
+                <div th:if="${not paymentHistory.isEmpty()}" class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr><th>Month</th><th>Amount</th><th>Status</th><th>Reference</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="bill : ${paymentHistory}">
+                                <td th:text="${bill.billMonth}">-</td>
+                                <td th:text="${#numbers.formatDecimal(bill.totalCostRwf, 1, 2)}">-</td>
+                                <td><span th:if="${bill.status == 'PAID'}" class="badge bg-success">PAID</span>
+                                      <span th:if="${bill.status != 'PAID'}" class="badge bg-danger">PENDING</span></td>
+                                <td th:text="${bill.referenceNumber}">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const stripe = Stripe('pk_test_51TghmMPBaaCEbds7TZnQva0XbEKKdXftpZOrAcugNoSYhnoAxmRg7iYYvn2Z3cUIRcLjlzq5zoEKnpnFIct64yoX00S39htOKm');
+        let elements, paymentElement;
+        
+        // Reference number validation and auto-fill
+        const referenceInput = document.getElementById('referenceNumberInput');
+        const validationDiv = document.getElementById('referenceValidation');
+        const payManualBtn = document.getElementById('payManualBtn');
+        const displayBillMonth = document.getElementById('displayBillMonth');
+        const displayTotalEnergy = document.getElementById('displayTotalEnergy');
+        const displayTotalCost = document.getElementById('displayTotalCost');
+        const displayStatus = document.getElementById('displayStatus');
+        const billMonthHidden = document.getElementById('billMonth');
+        
+        async function validateReferenceNumber() {
+            const referenceNumber = referenceInput.value.trim();
+            
+            if (!referenceNumber) {
+                validationDiv.innerHTML = '';
+                payManualBtn.disabled = true;
+                displayBillMonth.value = '';
+                displayTotalEnergy.value = '';
+                displayTotalCost.value = '';
+                displayStatus.value = '';
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/admin/api/bill-reference/${referenceNumber}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    if (data.isPaid) {
+                        validationDiv.innerHTML = '<div class="alert alert-warning">⚠️ This bill has already been paid!</div>';
+                        payManualBtn.disabled = true;
+                    } else {
+                        validationDiv.innerHTML = '<div class="alert alert-success">✅ Valid reference number</div>';
+                        payManualBtn.disabled = false;
+                    }
+                    
+                    // Auto-fill form fields
+                    displayBillMonth.value = data.billMonth;
+                    displayTotalEnergy.value = data.totalEnergy.toFixed(2) + ' kWh';
+                    displayTotalCost.value = data.totalCost.toFixed(2) + ' RWF';
+                    displayStatus.value = data.status;
+                    billMonthHidden.value = data.billMonth;
+                    
+                } else {
+                    validationDiv.innerHTML = '<div class="alert alert-danger">❌ Invalid Reference Number</div>';
+                    payManualBtn.disabled = true;
+                    displayBillMonth.value = '';
+                    displayTotalEnergy.value = '';
+                    displayTotalCost.value = '';
+                    displayStatus.value = '';
+                }
+            } catch (error) {
+                validationDiv.innerHTML = '<div class="alert alert-danger">❌ Error validating reference number</div>';
+                payManualBtn.disabled = true;
+            }
+        }
+        
+        // Auto-validate on input change
+        referenceInput.addEventListener('blur', validateReferenceNumber);
+        referenceInput.addEventListener('input', validateReferenceNumber);
+        
+        // Initial validation if reference number is pre-filled
+        if (referenceInput.value) {
+            validateReferenceNumber();
+        }
+        
+        const payBtn = document.getElementById('pay-btn');
+        if (payBtn) {
+            payBtn.addEventListener('click', async () => {
+                const amount = payBtn.getAttribute('data-amount');
+                const billMonth = payBtn.getAttribute('data-month');
+                const referenceNumber = payBtn.getAttribute('data-reference');
+                
+                payBtn.disabled = true;
+                document.getElementById('loading').style.display = 'block';
+                
+                try {
+                    const res = await fetch('/admin/bill-payment/create-payment-intent', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({ 
+                            amount: amount, 
+                            billMonth: billMonth, 
+                            description: 'SECMOS Bill - ' + referenceNumber 
+                        })
+                    });
+                    const data = await res.json();
+                    
+                    if (data.success) {
+                        elements = stripe.elements({ clientSecret: data.clientSecret });
+                        paymentElement = elements.create('payment');
+                        paymentElement.mount('#payment-element');
+                        
+                        const { error } = await stripe.confirmPayment({
+                            elements,
+                            clientSecret: data.clientSecret,
+                            confirmParams: { return_url: 'http://localhost:8080/admin/bill-payment/success' }
+                        });
+                        if (error) alert('Error: ' + error.message);
+                    } else {
+                        alert('Error: ' + data.error);
+                    }
+                } catch (err) {
+                    alert('Error: ' + err.message);
+                } finally {
+                    payBtn.disabled = false;
+                    document.getElementById('loading').style.display = 'none';
+                }
+            });
+        }
+    </script>
+</body>
+</html>

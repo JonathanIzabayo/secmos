@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>SECMOS - Admin Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div th:replace="fragments/navbar :: navbar"></div>
+    
+    <div class="container mt-4">
+        <div class="row mb-3">
+            <div class="col-12">
+                <h2>Admin Dashboard</h2>
+                <p class="text-muted">System overview and management</p>
+            </div>
+        </div>
+        
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <!-- Stats Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <h6>Total Users</h6>
+                        <h2 th:text="${totalUsers != null ? totalUsers : 0}">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body">
+                        <h6>Active Devices</h6>
+                        <h2 th:text="${totalDevices != null ? totalDevices : 0}">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body">
+                        <h6>Current Tariff</h6>
+                        <h2 th:text="${currentTariff != null ? currentTariff + ' RWF/kWh' : '0 RWF/kWh'}">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card bg-warning text-dark">
+                    <div class="card-body">
+                        <h6>Active Alerts</h6>
+                        <h2 th:text="${totalAlerts != null ? totalAlerts : 0}">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Last Month Summary Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-primary shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">📊 Last Month Summary: <span th:text="${lastMonthName != null ? lastMonthName : 'N/A'}"></span></h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 text-center mb-3">
+                                <div class="border rounded p-3 bg-light">
+                                    <h6 class="text-muted">Total Energy Used</h6>
+                                    <h3 class="text-primary" th:text="${totalEnergyLastMonth != null ? totalEnergyLastMonth + ' kWh' : '0.00 kWh'}">0.00</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center mb-3">
+                                <div class="border rounded p-3 bg-light">
+                                    <h6 class="text-muted">Total Money Collected</h6>
+                                    <h3 class="text-success" th:text="${totalCostLastMonth != null ? totalCostLastMonth + ' RWF' : '0.00 RWF'}">0.00</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center mb-3">
+                                <div class="border rounded p-3 bg-light">
+                                    <h6 class="text-muted">Active Users</h6>
+                                    <h3 th:text="${totalActiveUsers != null ? totalActiveUsers : 0}">0</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center mb-3">
+                                <div class="border rounded p-3 bg-light">
+                                    <h6 class="text-muted">Average per User</h6>
+                                    <h3 class="text-warning" th:text="${averagePerUser != null ? averagePerUser + ' RWF' : '0.00 RWF'}">0.00</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Top 5 Users Section - FIXED with null checks -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">🏆 Top 5 Users by Consumption</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- FIXED: Check if top5Users exists and is not empty -->
+                        <div th:if="${top5Users == null or top5Users.isEmpty()}" class="text-center py-3">
+                            <p class="text-muted">No usage data available</p>
+                        </div>
+                        <div th:if="${top5Users != null and not top5Users.isEmpty()}" class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>User</th>
+                                        <th>Energy (kWh)</th>
+                                        <th>Cost (RWF)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="user, iterStat : ${top5Users}">
+                                        <td th:text="${iterStat.index + 1}">-</td>
+                                        <td th:text="${user.fullName}">-</td>
+                                        <td th:text="${user.energy}">-</td>
+                                        <td th:text="${user.cost}">-</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">📈 Quick Stats</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="text-center p-3">
+                                    <div class="display-4">⚡</div>
+                                    <h6>Total Energy</h6>
+                                    <h4 th:text="${totalEnergyLastMonth != null ? totalEnergyLastMonth + ' kWh' : '0 kWh'}">0</h4>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-center p-3">
+                                    <div class="display-4">💰</div>
+                                    <h6>Total Revenue</h6>
+                                    <h4 th:text="${totalCostLastMonth != null ? totalCostLastMonth + ' RWF' : '0 RWF'}">0</h4>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-center p-3">
+                                    <div class="display-4">👥</div>
+                                    <h6>Active Users</h6>
+                                    <h4 th:text="${totalActiveUsers != null ? totalActiveUsers : 0}">0</h4>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-center p-3">
+                                    <div class="display-4">📊</div>
+                                    <h6>Avg Per User</h6>
+                                    <h4 th:text="${averagePerUser != null ? averagePerUser + ' RWF' : '0 RWF'}">0</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Monthly Chart Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">📈 Monthly Energy Consumption (Last 12 Months)</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="monthlyChart" height="150"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <div class="row">
+            <div class="col-md-12 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">🔧 System Actions</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-grid gap-2 d-md-flex">
+                            <a href="/admin/users" class="btn btn-outline-primary">Manage Users</a>
+                            <a href="/admin/tariffs" class="btn btn-outline-success">Configure Tariffs</a>
+                            <form action="/admin/intelligence/run" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-warning" 
+                                        onclick="return confirm('Run intelligence engine for all users? This may take a moment.')">
+                                    Run Intelligence Engine
+                                </button>
+                            </form>
+                            <a href="/reports?system=true" class="btn btn-outline-info">Generate System Report</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        var monthlyData = /*[[${monthlyData}]]*/ [];
+        
+        if (monthlyData != null && monthlyData.length > 0) {
+            var labels = [];
+            var energyValues = [];
+            var costValues = [];
+            
+            for (var i = 0; i < monthlyData.length; i++) {
+                if (monthlyData[i] != null) {
+                    labels.push(monthlyData[i].month || '');
+                    energyValues.push(monthlyData[i].energy || 0);
+                    costValues.push(monthlyData[i].cost || 0);
+                }
+            }
+            
+            if (labels.length > 0) {
+                new Chart(document.getElementById('monthlyChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Energy (kWh)',
+                                data: energyValues,
+                                backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                                borderColor: 'rgb(54, 162, 235)',
+                                borderWidth: 1,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: 'Cost (RWF)',
+                                data: costValues,
+                                backgroundColor: 'rgba(75, 192, 192, 0.7)',
+                                borderColor: 'rgb(75, 192, 192)',
+                                borderWidth: 1,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        plugins: {
+                            legend: { position: 'top' },
+                            tooltip: { mode: 'index', intersect: false }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: 'Energy (kWh)' }
+                            },
+                            y1: {
+                                position: 'right',
+                                beginAtZero: true,
+                                title: { display: true, text: 'Cost (RWF)' },
+                                grid: { drawOnChartArea: false }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        /*]]>*/
+    </script>
+</body>
+</html>

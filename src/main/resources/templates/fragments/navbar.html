@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    
+    <style>
+        .navbar-brand {
+            font-size: 1.2rem;
+            white-space: nowrap;
+        }
+        
+        .brand-full {
+            display: inline;
+        }
+        
+        @media (max-width: 768px) {
+            .navbar-brand {
+                font-size: 1rem;
+            }
+            .brand-full {
+                display: none;
+            }
+        }
+        
+        .navbar-nav {
+            flex-wrap: wrap;
+        }
+        
+        @media (max-width: 991px) {
+            .navbar-nav {
+                flex-direction: column;
+            }
+        }
+        
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #ffffff;
+            border-radius: 50%;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1rem;
+            margin-right: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            border: 2px solid white;
+            text-transform: uppercase;
+        }
+        
+        .user-name {
+            display: inline-block;
+            font-weight: 500;
+            color: white;
+            max-width: 150px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        body {
+            overflow-x: hidden;
+        }
+        
+        .container-fluid {
+            padding-left: 15px;
+            padding-right: 15px;
+        }
+        
+        .dropdown-menu {
+            min-width: 180px;
+        }
+        
+        @media (max-width: 576px) {
+            .dropdown-menu {
+                position: absolute !important;
+                right: 0;
+                left: auto !important;
+            }
+            .user-name {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary" th:fragment="navbar">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/dashboard">
+            <strong>⚡ SECMOS</strong>
+            <span class="brand-full"> - Smart Energy Monitor</span>
+        </a>
+        
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" 
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link" href="/dashboard">Dashboard</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/devices">Devices</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/usage/log">Log Usage</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/usage/history">History</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/alerts">Alerts</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/recommendations">Recommendations</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/reports">Reports</a>
+                </li>
+                
+                <!-- 🔥 NEW: Bill Lookup - Public for ALL users -->
+                <li class="nav-item">
+                    <a class="nav-link" href="/bill-lookup">🔍 Bill Lookup</a>
+                </li>
+                
+                <!-- 🔥 UPDATED: Bill Payment - Only for ADMIN users -->
+                <li sec:authorize="hasRole('ADMIN')" class="nav-item">
+                    <a class="nav-link" href="/admin/bill-payment">💰 Bill Payment</a>
+                </li>
+                
+                <li sec:authorize="hasRole('ADMIN')" class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        Admin
+                    </a>
+                    <ul class="dropdown-menu" aria-labelledby="adminDropdown">
+                        <li><a class="dropdown-item" href="/admin/dashboard">Admin Dashboard</a></li>
+                        <li><a class="dropdown-item" href="/admin/users">Manage Users</a></li>
+                        <li><a class="dropdown-item" href="/admin/tariffs">Tariff Settings</a></li>
+                        <li><a class="dropdown-item" href="/admin/bill-payment">Bill Payment</a></li>
+                    </ul>
+                </li>
+            </ul>
+            
+            <ul class="navbar-nav">
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="user-avatar" id="userAvatar">U</span>
+                        <span class="user-name" id="userFullName">User</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                        <li><a class="dropdown-item" href="/profile">👤 My Profile</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="/logout">🚪 Logout</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<script>
+    // Function to generate initials from full name
+    // Examples: "IZABAYO Jonathan" → "IJ", "John Michael Doe" → "JMD"
+    function getInitials(fullName) {
+        if (!fullName || fullName === 'User') return 'U';
+        
+        // Split by spaces and get first character of each word
+        var words = fullName.trim().split(/\s+/);
+        var initials = '';
+        
+        for (var i = 0; i < words.length && i < 3; i++) {
+            if (words[i].length > 0) {
+                initials += words[i].charAt(0).toUpperCase();
+            }
+        }
+        
+        return initials;
+    }
+    
+    // Function to update the avatar and user display
+    function updateUserDisplay() {
+        // Look for the welcome message on the page
+        var welcomeElement = document.querySelector('h2 span');
+        var fullName = null;
+        
+        if (welcomeElement && welcomeElement.textContent) {
+            fullName = welcomeElement.textContent.trim();
+        } else {
+            // Alternative: try to find any element with user's name
+            var possibleNameElements = document.querySelectorAll('.user-name, .welcome-name, [data-user-name]');
+            for (var i = 0; i < possibleNameElements.length; i++) {
+                if (possibleNameElements[i].textContent && possibleNameElements[i].textContent !== 'User') {
+                    fullName = possibleNameElements[i].textContent.trim();
+                    break;
+                }
+            }
+        }
+        
+        // Update avatar and name display
+        var avatarElement = document.getElementById('userAvatar');
+        var nameElement = document.getElementById('userFullName');
+        
+        if (fullName && fullName !== 'User') {
+            // Generate and set initials
+            var initials = getInitials(fullName);
+            if (avatarElement) {
+                avatarElement.textContent = initials;
+                console.log('Avatar updated to: ' + initials + ' for user: ' + fullName);
+            }
+            
+            // Set first name only for display (optional)
+            var firstName = fullName.split(' ')[0];
+            if (nameElement) {
+                nameElement.textContent = firstName;
+            }
+        } else {
+            console.log('Could not find user name, keeping default avatar');
+        }
+    }
+    
+    // Run when page loads
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', updateUserDisplay);
+    } else {
+        updateUserDisplay();
+    }
+    
+    // Also try after a short delay to ensure all content is loaded
+    setTimeout(updateUserDisplay, 100);
+    setTimeout(updateUserDisplay, 500);
+    
+    // Watch for navigation changes (for single-page app behavior)
+    var observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.type === 'childList') {
+                updateUserDisplay();
+            }
+        });
+    });
+    
+    // Start observing when DOM is ready
+    document.addEventListener('DOMContentLoaded', function() {
+        observer.observe(document.body, { childList: true, subtree: true });
+    });
+</script>
+</body>
+</html>

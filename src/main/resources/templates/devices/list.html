@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>SECMOS - My Devices</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div th:replace="fragments/navbar :: navbar"></div>
+    
+    <div class="container mt-4">
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <h2>My Devices</h2>
+            </div>
+            <div class="col-md-6 text-end">
+                <a href="/devices/add" class="btn btn-primary">+ Add New Device</a>
+            </div>
+        </div>
+        
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div th:if="${devices.isEmpty()}" class="text-center py-5">
+                    <p class="text-muted">No devices registered yet.</p>
+                    <a href="/devices/add" class="btn btn-primary">Add Your First Device</a>
+                </div>
+                
+                <div th:if="${not devices.isEmpty()}" class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Device Name</th>
+                                <th>Category</th>
+                                <th>Power (W)</th>
+                                <th>Quantity</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="device, iterStat : ${devices}">
+                                <td th:text="${iterStat.count}"></td>
+                                <td th:text="${device.deviceName}"></td>
+                                <td><span class="badge bg-secondary" th:text="${device.category}"></span></td>
+                                <td th:text="${device.powerWatts}"></td>
+                                <td th:text="${device.quantity}"></td>
+                                <td>
+                                    <span class="badge" 
+                                          th:classappend="${device.status == 'ON' ? 'bg-success' : 
+                                                          (device.status == 'OFF' ? 'bg-secondary' : 'bg-warning')}"
+                                          th:text="${device.status}"></span>
+                                </td>
+                                <td>
+                                    <a th:href="@{/devices/edit/{id}(id=${device.deviceId})}" 
+                                       class="btn btn-sm btn-outline-primary">Edit</a>
+                                    <form th:action="@{/devices/deactivate/{id}(id=${device.deviceId})}" 
+                                          method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-warning"
+                                                onclick="return confirm('Deactivate this device?')">
+                                            Deactivate
+                                        </button>
+                                    </form>
+                                    <a th:href="@{/usage/device/{id}(id=${device.deviceId})}" 
+                                       class="btn btn-sm btn-outline-info">History</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-3 text-muted small">
+            <p>💡 Tip: Log daily usage for each device to get accurate energy insights and recommendations.</p>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SECMOS - My Profile</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+    <style>
+        .avatar-circle {
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 0 auto 1rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,.2);
+            text-transform: uppercase;
+        }
+        .profile-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,.08);
+        }
+        .section-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: .5rem;
+            margin-bottom: 1.25rem;
+        }
+        .badge-role {
+            font-size: .75rem;
+            padding: .35em .7em;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <div th:replace="fragments/navbar :: navbar"></div>
+
+    <div class="container mt-4 mb-5">
+
+        <div class="row mb-3">
+            <div class="col">
+                <h4 class="fw-semibold">👤 My Profile</h4>
+                <p class="text-muted mb-0">View and update your account details</p>
+            </div>
+        </div>
+
+        <!-- Flash messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${passwordSuccess}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <span th:text="${passwordSuccess}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${passwordError}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <span th:text="${passwordError}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="row g-4">
+
+            <!-- Left column: avatar + summary -->
+            <div class="col-md-4">
+                <div class="card profile-card text-center p-4">
+                    <!-- Simple first letter only - no complex expression -->
+                    <div class="avatar-circle" th:text="${#strings.substring(user.fullName, 0, 1).toUpperCase()}">U</div>
+                    <h5 class="fw-bold mb-1" th:text="${user.fullName}">Full Name</h5>
+                    <p class="text-muted small mb-2" th:text="${user.email}">email@example.com</p>
+
+                    <span th:if="${user.role == 'ADMIN'}"
+                          class="badge bg-danger badge-role">ADMINISTRATOR</span>
+                    <span th:unless="${user.role == 'ADMIN'}"
+                          class="badge bg-primary badge-role">MEMBER</span>
+
+                    <hr class="my-3">
+
+                    <ul class="list-unstyled text-start small text-muted">
+                        <li class="mb-2">
+                            <strong>Account status:</strong>
+                            <span th:if="${user.active}" class="text-success fw-semibold">● Active</span>
+                            <span th:unless="${user.active}" class="text-danger fw-semibold">● Inactive</span>
+                        </li>
+                        <li>
+                            <strong>Member since:</strong>
+                            <span th:text="${#temporals.format(user.createdAt, 'dd MMMM yyyy')}">01 Jan 2025</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Right column: edit forms -->
+            <div class="col-md-8">
+
+                <!-- Edit profile form -->
+                <div class="card profile-card p-4 mb-4">
+                    <p class="section-title">Account Information</p>
+                    <form th:action="@{/profile}" method="post">
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="fullName">Full Name</label>
+                            <input type="text" id="fullName" name="fullName" class="form-control form-control-lg"
+                                   th:value="${user.fullName}" required minlength="2" maxlength="100">
+                            <div class="form-text">Your initials will be automatically generated from your full name.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="email">Email Address</label>
+                            <input type="email" id="email" name="email" class="form-control form-control-lg"
+                                   th:value="${user.email}" required>
+                            <div class="form-text">Changing your email will affect your login credentials.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Role</label>
+                            <input type="text" class="form-control" th:value="${user.role}" disabled>
+                            <div class="form-text">Role can only be changed by an administrator.</div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">💾 Save Changes</button>
+                            <a href="/dashboard" class="btn btn-outline-secondary btn-lg">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Change password form -->
+                <div class="card profile-card p-4">
+                    <p class="section-title">Security & Password</p>
+                    <form th:action="@{/profile/change-password}" method="post">
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="currentPassword">Current Password</label>
+                            <input type="password" id="currentPassword" name="currentPassword"
+                                   class="form-control form-control-lg" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="newPassword">New Password</label>
+                            <input type="password" id="newPassword" name="newPassword"
+                                   class="form-control form-control-lg" required minlength="4">
+                            <div class="form-text">Minimum 4 characters. Use a strong, unique password.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="confirmPassword">Confirm New Password</label>
+                            <input type="password" id="confirmPassword" name="confirmPassword"
+                                   class="form-control form-control-lg" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-warning btn-lg">🔒 Change Password</button>
+                    </form>
+                </div>
+
+            </div><!-- /right col -->
+        </div><!-- /row -->
+    </div><!-- /container -->
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Function to generate full initials from full name
+        function getInitials(fullName) {
+            if (!fullName) return 'U';
+            var words = fullName.trim().split(/\s+/);
+            var initials = '';
+            for (var i = 0; i < words.length && i < 3; i++) {
+                if (words[i].length > 0) {
+                    initials += words[i].charAt(0).toUpperCase();
+                }
+            }
+            return initials;
+        }
+        
+        // Update avatar to show full initials
+        function updateAvatar() {
+            var avatarElement = document.querySelector('.avatar-circle');
+            var fullNameElement = document.querySelector('h5.fw-bold');
+            
+            if (avatarElement && fullNameElement && fullNameElement.textContent) {
+                var fullName = fullNameElement.textContent;
+                var initials = getInitials(fullName);
+                avatarElement.textContent = initials;
+            }
+        }
+        
+        // Update avatar preview when full name changes
+        var fullNameInput = document.getElementById('fullName');
+        var avatarCircle = document.querySelector('.avatar-circle');
+        
+        if (fullNameInput && avatarCircle) {
+            fullNameInput.addEventListener('input', function() {
+                var initials = getInitials(this.value);
+                avatarCircle.textContent = initials;
+            });
+        }
+        
+        // Run on page load
+        document.addEventListener('DOMContentLoaded', updateAvatar);
+        setTimeout(updateAvatar, 100);
+    </script>
+</body>
+</html>

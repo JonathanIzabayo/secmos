@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>SECMOS - Recommendations</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div th:replace="fragments/navbar :: navbar"></div>
+    
+    <div class="container mt-4">
+        <div class="row mb-3">
+            <div class="col-md-8">
+                <h2>Energy Saving Recommendations</h2>
+                <p class="text-muted">Personalized tips to reduce your electricity consumption</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <form th:action="@{/recommendations/dismiss-all}" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-secondary">Dismiss All</button>
+                </form>
+            </div>
+        </div>
+        
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" th:text="${success}"></div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" th:text="${error}"></div>
+        
+        <!-- Active Recommendations -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Active Recommendations <span class="badge bg-primary" th:text="${activeCount}"></span></h5>
+            </div>
+            <div class="card-body">
+                <div th:if="${activeRecommendations == null or #lists.isEmpty(activeRecommendations)}" class="text-center py-4">
+                    <div class="display-1">💡</div>
+                    <p class="text-muted mt-3">No active recommendations. You're doing great!</p>
+                    <p class="text-muted">Log more usage data to get personalized energy-saving tips.</p>
+                </div>
+                
+                <div th:if="${activeRecommendations != null and not #lists.isEmpty(activeRecommendations)}">
+                    <div th:each="rec : ${activeRecommendations}" class="card mb-3">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <span class="badge mb-2" 
+                                          th:classappend="${rec.recommendationType == 'SAVING_TIP' ? 'bg-success' : 
+                                                          (rec.recommendationType == 'WARNING' ? 'bg-warning' : 'bg-info')}"
+                                          th:text="${rec.recommendationType}"></span>
+                                    <!-- FIXED: Access device name through device object, check if device exists -->
+                                    <h6 th:if="${rec.device != null}" th:text="'For: ' + ${rec.device.deviceName}"></h6>
+                                    <p class="mb-1" th:text="${rec.message}"></p>
+                                    <small class="text-muted" th:text="${#temporals.format(rec.generatedAt, 'yyyy-MM-dd HH:mm')}"></small>
+                                </div>
+                                <div>
+                                    <form th:action="@{/recommendations/dismiss/{id}(id=${rec.recommendationId})}" method="post">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- All Recommendations History -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Recommendation History</h5>
+            </div>
+            <div class="card-body">
+                <div th:if="${allRecommendations == null or #lists.isEmpty(allRecommendations)}" class="text-center py-3">
+                    <p class="text-muted mb-0">No recommendations yet. Start logging usage to get personalized tips.</p>
+                </div>
+                
+                <div th:if="${allRecommendations != null and not #lists.isEmpty(allRecommendations)}" class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Device</th>
+                                <th>Recommendation</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="rec : ${allRecommendations}">
+                                <td th:text="${#temporals.format(rec.generatedAt, 'yyyy-MM-dd')}">-</td>
+                                <!-- FIXED: Access device name through device object -->
+                                <td th:text="${rec.device != null ? rec.device.deviceName : 'General'}">-</td>
+                                <td th:text="${rec.message}">-</td>
+                                <td th:text="${rec.recommendationType}">-</td>
+                                <td>
+                                    <span th:if="${rec.dismissed}" class="badge bg-secondary">Dismissed</span>
+                                    <span th:if="${!rec.dismissed}" class="badge bg-success">Active</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

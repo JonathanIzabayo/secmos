@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SECMOS - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div th:replace="fragments/navbar :: navbar"></div>
+    
+    <div class="container mt-4">
+        <!-- Welcome Section with Advanced Analytics Button -->
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <h2>Welcome, <span th:text="${userName}"></span>!</h2>
+                <p class="text-muted">Track and optimize your electricity consumption</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <button type="button" class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#advancedAnalyticsModal" id="advancedAnalyticsBtn">
+                    🤖 Advanced Analytics
+                </button>
+            </div>
+        </div>
+        
+        <!-- KPI Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card bg-primary text-white shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title">Total kWh</h6>
+                                <h2 class="mb-0" th:text="${#numbers.formatDecimal(totalKwh, 1, 2)}">0.00</h2>
+                                <small>This month</small>
+                            </div>
+                            <div class="display-4"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3 mb-3">
+                <div class="card bg-success text-white shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title">Total Cost</h6>
+                                <h2 class="mb-0" th:text="${#numbers.formatDecimal(totalCost, 1, 2)}">0.00</h2>
+                                <small>RWF this month</small>
+                            </div>
+                            <div class="display-4"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3 mb-3">
+                <div class="card bg-warning text-dark shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title">Predicted Bill</h6>
+                                <h2 class="mb-0" th:text="${#numbers.formatDecimal(predictedBill, 1, 2)}">0.00</h2>
+                                <small>RWF this month</small>
+                            </div>
+                            <div class="display-4"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3 mb-3">
+                <div class="card bg-danger text-white shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title">Unread Alerts</h6>
+                                <h2 class="mb-0" th:text="${alertCount}">0</h2>
+                                <small>Needs attention</small>
+                            </div>
+                            <div class="display-4"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Charts Row -->
+        <div class="row mb-4">
+            <div class="col-md-8 mb-3">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Energy Consumption Trend (Last 30 Days)</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="trendChart" height="300"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4 mb-3">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Device Ranking</h5>
+                    </div>
+                    <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                        <canvas id="rankingChart"></canvas>
+                        <div id="rankingList" class="mt-3">
+                            <div th:each="device, iterStat : ${devices}" class="mb-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span>
+                                        <span th:text="${iterStat.count}"></span>.
+                                        <span th:text="${device.deviceName}"></span>
+                                    </span>
+                                    <span class="badge bg-secondary" th:text="${device.powerWatts} + 'W'"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Recent Alerts and Quick Actions -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Recent Alerts</h5>
+                        <a href="/alerts" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <div class="card-body">
+                        <div th:if="${recentAlerts.isEmpty()}" class="text-muted text-center py-3">
+                            No new alerts. Great job!
+                        </div>
+                        <div th:each="alert : ${recentAlerts}" class="alert" 
+                             th:classappend="${alert.severity == 'HIGH' ? 'alert-danger' : 
+                                           (alert.severity == 'MEDIUM' ? 'alert-warning' : 'alert-info')}">
+                            <small th:text="${#temporals.format(alert.createdAt, 'yyyy-MM-dd HH:mm')}"></small>
+                            <p class="mb-0 small" th:text="${alert.alertMessage}"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Quick Actions</h5>
+                        <span class="badge bg-success" th:text="${devicesCount} + ' Active Devices'"></span>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-grid gap-2">
+                            <a href="/usage/log" class="btn btn-primary">📝 Log Today's Usage</a>
+                            <a href="/devices/add" class="btn btn-outline-success">➕ Add New Device</a>
+                            <a href="/reports" class="btn btn-outline-info">📄 Generate Report</a>
+                            <a href="/recommendations" class="btn btn-outline-warning">💡 View Recommendations</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Advanced Analytics Modal -->
+    <div class="modal fade" id="advancedAnalyticsModal" tabindex="-1" aria-labelledby="analyticsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="analyticsModalLabel">
+                        🤖 Advanced Analytics & AI Predictions
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Loading Spinner -->
+                    <div id="mlLoading" class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading AI predictions...</span>
+                        </div>
+                        <p class="mt-3">Fetching AI predictions from ML service...</p>
+                    </div>
+                    
+                    <!-- ML Content (hidden initially) -->
+                    <div id="mlContent" style="display: none;">
+                        <!-- Error Message -->
+                        <div id="mlError" class="alert alert-danger" style="display: none;"></div>
+                        
+                        <!-- ML Predictions Section -->
+                        <div class="row mb-4">
+                            <div class="col-md-4">
+                                <div class="card bg-info text-white">
+                                    <div class="card-body text-center">
+                                        <h6>🤖 ML Predicted Bill</h6>
+                                        <h2 id="mlPredictedCost">--</h2>
+                                        <small>Next 30 days forecast</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card bg-warning text-dark">
+                                    <div class="card-body text-center">
+                                        <h6>📈 Trend Direction</h6>
+                                        <h2 id="mlTrendDirection">--</h2>
+                                        <small>Based on ML analysis</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card bg-success text-white">
+                                    <div class="card-body text-center">
+                                        <h6>📊 Data Points</h6>
+                                        <h2 id="mlDataPoints">--</h2>
+                                        <small>records analyzed</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Usage Patterns Section -->
+                        <h5 class="mt-4">📊 Usage Pattern Analysis</h5>
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h6>Weekly Patterns</h6>
+                                        <table class="table table-sm">
+                                            <tr>
+                                                <td>📅 Highest Usage Day</td>
+                                                <td><strong id="highestDay">--</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>📅 Lowest Usage Day</td>
+                                                <td><strong id="lowestDay">--</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>💼 Weekday Average</td>
+                                                <td><strong id="weekdayAvg">--</strong> kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td>🎉 Weekend Average</td>
+                                                <td><strong id="weekendAvg">--</strong> kWh</td>
+                                            </tr>
+                                            <tr>
+                                                <td>📊 Weekend vs Weekday</td>
+                                                <td><strong id="weekendVsWeekday">--</strong>%</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h6>📈 Daily Averages by Day</h6>
+                                        <canvas id="dailyPatternChart" height="200"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Statistics Section -->
+                        <h5 class="mt-4">📈 Usage Statistics</h5>
+                        <div class="row mb-4">
+                            <div class="col-md-12">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="col-md-3 text-center">
+                                                <h6>Total Energy</h6>
+                                                <h4 id="totalEnergy">--</h4>
+                                                <small>kWh</small>
+                                            </div>
+                                            <div class="col-md-3 text-center">
+                                                <h6>Daily Average</h6>
+                                                <h4 id="dailyAvg">--</h4>
+                                                <small>kWh/day</small>
+                                            </div>
+                                            <div class="col-md-3 text-center">
+                                                <h6>Max Daily</h6>
+                                                <h4 id="maxDaily">--</h4>
+                                                <small>kWh</small>
+                                            </div>
+                                            <div class="col-md-3 text-center">
+                                                <h6>Std Deviation</h6>
+                                                <h4 id="stdDev">--</h4>
+                                                <small>kWh</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- AI Recommendation -->
+                        <div class="alert alert-success" id="aiRecommendation" style="display: none;">
+                            <strong>💡 AI Recommendation:</strong> <span id="recommendationText"></span>
+                        </div>
+                        
+                        <!-- Smart Recommendations Section -->
+                        <div class="mt-4">
+                            <h5>💡 Smart Recommendations</h5>
+                            <div id="recommendationsLoading" class="text-center py-3">
+                                <div class="spinner-border spinner-border-sm text-primary"></div>
+                                <span class="ms-2">Analyzing your usage patterns...</span>
+                            </div>
+                            <div id="recommendationsContent" style="display: none;"></div>
+                            <div id="totalSavings" class="alert alert-success mt-3" style="display: none;">
+                                <strong>💰 Total Potential Savings:</strong> <span id="totalSavingsAmount">0</span> RWF/month
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="refreshAllMLData()">🔄 Refresh All Data</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Function to generate initials (for any dynamic updates)
+        function getUserInitials(fullName) {
+            if (!fullName) return 'U';
+            const words = fullName.trim().split(/\s+/);
+            let initials = '';
+            for (let i = 0; i < Math.min(words.length, 3); i++) {
+                if (words[i].length > 0) {
+                    initials += words[i].charAt(0).toUpperCase();
+                }
+            }
+            return initials;
+        }
+        
+        // Fetch and render trend chart
+        fetch('/api/dashboard/trend?days=30')
+            .then(response => response.json())
+            .then(data => {
+                new Chart(document.getElementById('trendChart'), {
+                    type: 'line',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            label: 'kWh',
+                            data: data.values,
+                            borderColor: 'rgb(75, 192, 192)',
+                            backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                            tension: 0.4,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        plugins: {
+                            legend: { position: 'top' }
+                        }
+                    }
+                });
+            });
+        
+        // Fetch and render ranking chart
+        fetch('/api/dashboard/ranking')
+            .then(response => response.json())
+            .then(data => {
+                new Chart(document.getElementById('rankingChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.labels.slice(0, 5),
+                        datasets: [{
+                            label: 'kWh (Month to Date)',
+                            data: data.values.slice(0, 5),
+                            backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                            borderColor: 'rgb(54, 162, 235)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        plugins: {
+                            legend: { position: 'top' }
+                        }
+                    }
+                });
+            });
+        
+        // Function to fetch ML data when modal opens
+        function fetchMLData() {
+            console.log("Fetching ML insights...");
+            document.getElementById('mlLoading').style.display = 'block';
+            document.getElementById('mlContent').style.display = 'none';
+            document.getElementById('mlError').style.display = 'none';
+            
+            fetch('/api/ml/insights')
+                .then(response => response.json())
+                .then(data => {
+                    console.log("ML insights response:", data);
+                    document.getElementById('mlLoading').style.display = 'none';
+                    
+                    if (data.success) {
+                        document.getElementById('mlContent').style.display = 'block';
+                        
+                        if (data.prediction && data.prediction.prediction) {
+                            const pred = data.prediction.prediction;
+                            document.getElementById('mlPredictedCost').innerText = 
+                                pred.estimated_cost_rwf ? pred.estimated_cost_rwf.toFixed(2) + ' RWF' : '--';
+                            document.getElementById('mlTrendDirection').innerText = 
+                                pred.trend_direction ? pred.trend_direction.charAt(0).toUpperCase() + pred.trend_direction.slice(1) : '--';
+                            document.getElementById('mlDataPoints').innerText = 
+                                data.prediction.data_points_used || '--';
+                        }
+                        
+                        if (data.analysis && data.analysis.patterns) {
+                            const patterns = data.analysis.patterns;
+                            document.getElementById('highestDay').innerText = patterns.highest_usage_day || '--';
+                            document.getElementById('lowestDay').innerText = patterns.lowest_usage_day || '--';
+                            document.getElementById('weekdayAvg').innerText = patterns.weekday_average ? patterns.weekday_average.toFixed(2) : '--';
+                            document.getElementById('weekendAvg').innerText = patterns.weekend_average ? patterns.weekend_average.toFixed(2) : '--';
+                            document.getElementById('weekendVsWeekday').innerText = patterns.weekend_vs_weekday ? patterns.weekend_vs_weekday.toFixed(1) : '--';
+                            
+                            if (patterns.daily_averages) {
+                                createDailyChart(patterns.daily_averages);
+                            }
+                            
+                            generateRecommendation(patterns);
+                        }
+                        
+                        if (data.analysis && data.analysis.statistics) {
+                            const stats = data.analysis.statistics;
+                            document.getElementById('totalEnergy').innerText = stats.total_energy_kwh ? stats.total_energy_kwh.toFixed(2) : '--';
+                            document.getElementById('dailyAvg').innerText = stats.average_daily_kwh ? stats.average_daily_kwh.toFixed(2) : '--';
+                            document.getElementById('maxDaily').innerText = stats.max_daily_kwh ? stats.max_daily_kwh.toFixed(2) : '--';
+                            document.getElementById('stdDev').innerText = stats.standard_deviation ? stats.standard_deviation.toFixed(2) : '--';
+                        }
+                    } else {
+                        document.getElementById('mlError').style.display = 'block';
+                        document.getElementById('mlError').innerHTML = '<strong>⚠️ ML Service Error:</strong> ' + (data.error || 'Could not fetch ML insights. Make sure Python service is running on port 5000.');
+                        document.getElementById('mlContent').style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error("ML insights error:", error);
+                    document.getElementById('mlLoading').style.display = 'none';
+                    document.getElementById('mlError').style.display = 'block';
+                    document.getElementById('mlError').innerHTML = '<strong>⚠️ Connection Error:</strong> Could not connect to ML service. Make sure Python service is running: <code>python app.py</code>';
+                    document.getElementById('mlContent').style.display = 'block';
+                });
+        }
+        
+        function createDailyChart(dailyAverages) {
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            const values = days.map(day => dailyAverages[day] || 0);
+            
+            const ctx = document.getElementById('dailyPatternChart').getContext('2d');
+            
+            if (window.dailyChart) {
+                window.dailyChart.destroy();
+            }
+            
+            window.dailyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        label: 'Average Energy (kWh)',
+                        data: values,
+                        backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                        borderColor: 'rgb(54, 162, 235)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Energy (kWh)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function generateRecommendation(patterns) {
+            const weekdayAvg = patterns.weekday_average || 0;
+            const weekendAvg = patterns.weekend_average || 0;
+            const highestDay = patterns.highest_usage_day;
+            
+            let recommendation = '';
+            
+            if (weekendAvg > weekdayAvg * 1.2) {
+                recommendation = `You use ${((weekendAvg/weekdayAvg - 1) * 100).toFixed(0)}% more energy on weekends. Consider planning energy-intensive activities during weekdays.`;
+            } else if (weekdayAvg > weekendAvg * 1.2) {
+                recommendation = `Your weekday usage is ${((weekdayAvg/weekendAvg - 1) * 100).toFixed(0)}% higher. Look for energy-saving opportunities during work hours.`;
+            } else {
+                recommendation = `Your energy usage is consistent throughout the week. Keep up the good habits!`;
+            }
+            
+            if (highestDay) {
+                recommendation += ` Your highest usage day is ${highestDay}. Try to reduce consumption on this day.`;
+            }
+            
+            document.getElementById('recommendationText').innerText = recommendation;
+            document.getElementById('aiRecommendation').style.display = 'block';
+        }
+        
+        function loadRecommendations() {
+            console.log("Loading recommendations...");
+            document.getElementById('recommendationsLoading').style.display = 'block';
+            document.getElementById('recommendationsContent').style.display = 'none';
+            document.getElementById('totalSavings').style.display = 'none';
+            
+            fetch('/api/ml/recommendations')
+                .then(response => response.json())
+                .then(data => {
+                    console.log("Recommendations response:", data);
+                    document.getElementById('recommendationsLoading').style.display = 'none';
+                    
+                    if (data.success && data.recommendations && data.recommendations.recommendations) {
+                        const recs = data.recommendations.recommendations;
+                        const totalSavings = data.recommendations.total_savings_potential || 0;
+                        
+                        let html = '<div class="row">';
+                        for (let rec of recs) {
+                            let priorityClass = '';
+                            if (rec.priority === 'HIGH') priorityClass = 'border-danger bg-danger bg-opacity-10';
+                            else if (rec.priority === 'MEDIUM') priorityClass = 'border-warning bg-warning bg-opacity-10';
+                            else priorityClass = 'border-info bg-info bg-opacity-10';
+                            
+                            html += `
+                                <div class="col-md-6 mb-3">
+                                    <div class="card ${priorityClass} border-2">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <h6 class="card-title">${rec.title}</h6>
+                                                <span class="badge ${rec.priority === 'HIGH' ? 'bg-danger' : (rec.priority === 'MEDIUM' ? 'bg-warning' : 'bg-info')}">${rec.priority}</span>
+                                            </div>
+                                            <p class="card-text small mt-2">${rec.message}</p>
+                                            <p class="card-text small text-success"><strong>💡 Action:</strong> ${rec.action}</p>
+                                            ${rec.potential_savings > 0 ? `<p class="card-text small text-primary"><strong>💰 Potential Savings:</strong> ${rec.potential_savings.toLocaleString()} RWF/month</p>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                        html += '</div>';
+                        
+                        document.getElementById('recommendationsContent').innerHTML = html;
+                        document.getElementById('recommendationsContent').style.display = 'block';
+                        
+                        if (totalSavings > 0) {
+                            document.getElementById('totalSavingsAmount').innerText = totalSavings.toLocaleString();
+                            document.getElementById('totalSavings').style.display = 'block';
+                        }
+                    } else {
+                        document.getElementById('recommendationsContent').innerHTML = '<div class="alert alert-info">No recommendations available yet. Log more usage data to get personalized tips!</div>';
+                        document.getElementById('recommendationsContent').style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error("Recommendations error:", error);
+                    document.getElementById('recommendationsLoading').style.display = 'none';
+                    document.getElementById('recommendationsContent').innerHTML = '<div class="alert alert-warning">Could not load recommendations. Make sure Python service is running.</div>';
+                    document.getElementById('recommendationsContent').style.display = 'block';
+                });
+        }
+        
+        function refreshAllMLData() {
+            console.log("Refreshing all ML data...");
+            fetchMLData();
+            loadRecommendations();
+        }
+        
+        // Auto-refresh when modal opens
+        const modal = document.getElementById('advancedAnalyticsModal');
+        if (modal) {
+            modal.addEventListener('show.bs.modal', function() {
+                console.log("Modal opened - fetching fresh data...");
+                fetchMLData();
+                loadRecommendations();
+            });
+        }
+        
+        // Optional: Add a manual refresh button click handler
+        const analyticsBtn = document.getElementById('advancedAnalyticsBtn');
+        if (analyticsBtn) {
+            analyticsBtn.addEventListener('click', function() {
+                console.log("Button clicked - will refresh on modal open");
+            });
+        }
+    </script>
+</body>
+</html>

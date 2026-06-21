@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>SECMOS - Add Device</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div th:replace="fragments/navbar :: navbar"></div>
+    
+    <div class="container mt-4">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h4 class="mb-0">Add New Device</h4>
+                    </div>
+                    <div class="card-body">
+                        <form th:action="@{/devices/add}" th:object="${device}" method="post">
+                            <div class="mb-3">
+                                <label class="form-label">Device Name</label>
+                                <input type="text" th:field="*{deviceName}" class="form-control" 
+                                       placeholder="e.g., Living Room AC, Refrigerator" required>
+                                <div th:if="${#fields.hasErrors('deviceName')}" 
+                                     class="text-danger small" th:errors="*{deviceName}"></div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Category</label>
+                                <select th:field="*{category}" class="form-select" required>
+                                    <option value="">Select Category</option>
+                                    <option th:each="cat : ${categories}" th:value="${cat}" th:text="${cat}"></option>
+                                </select>
+                                <div th:if="${#fields.hasErrors('category')}" 
+                                     class="text-danger small" th:errors="*{category}"></div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Power Rating (Watts)</label>
+                                <input type="number" step="0.01" th:field="*{powerWatts}" class="form-control" 
+                                       placeholder="e.g., 1500 for microwave, 60 for bulb" required>
+                                <small class="text-muted">Check the label on your appliance for wattage</small>
+                                <div th:if="${#fields.hasErrors('powerWatts')}" 
+                                     class="text-danger small" th:errors="*{powerWatts}"></div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Quantity</label>
+                                <input type="number" th:field="*{quantity}" class="form-control" min="1" value="1">
+                                <small class="text-muted">Number of identical devices</small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Status</label>
+                                <select th:field="*{status}" class="form-select">
+                                    <option th:each="stat : ${statuses}" th:value="${stat}" th:text="${stat}"></option>
+                                </select>
+                            </div>
+                            
+                            <hr>
+                            
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <a href="/devices" class="btn btn-secondary">Cancel</a>
+                                <button type="submit" class="btn btn-primary">Add Device</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="card mt-4 bg-light">
+                    <div class="card-body">
+                        <h6>💡 Common Appliance Wattage Reference:</h6>
+                        <div class="row small">
+                            <div class="col-md-4">• LED Bulb: 7-12W</div>
+                            <div class="col-md-4">• Refrigerator: 100-200W</div>
+                            <div class="col-md-4">• Microwave: 800-1500W</div>
+                            <div class="col-md-4">• Air Conditioner: 1000-2000W</div>
+                            <div class="col-md-4">• TV: 50-200W</div>
+                            <div class="col-md-4">• Laptop: 30-60W</div>
+                            <div class="col-md-4">• Water Heater: 1500-3000W</div>
+                            <div class="col-md-4">• Fan: 50-100W</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

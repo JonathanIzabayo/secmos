@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>SECMOS - Tariff Settings</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <div th:replace="fragments/navbar :: navbar"></div>
+    
+    <div class="container mt-4">
+        <div class="row mb-3">
+            <div class="col-12">
+                <h2>Tariff Configuration</h2>
+                <p class="text-muted">Set electricity rates (RWF per kWh)</p>
+            </div>
+        </div>
+        
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <div class="row">
+            <!-- Set New Tariff -->
+            <div class="col-md-5 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Set New Tariff</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="/admin/tariffs/set" method="post">
+                            <div class="mb-3">
+                                <label class="form-label">Current Tariff</label>
+                                <input type="text" class="form-control" 
+                                       th:value="${currentTariff.pricePerKwh} + ' RWF/kWh (Effective from ' + ${#temporals.format(currentTariff.effectiveDate, 'yyyy-MM-dd')} + ')'" 
+                                       disabled>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">New Price (RWF/kWh)</label>
+                                <input type="number" step="1" name="pricePerKwh" class="form-control" 
+                                       placeholder="e.g., 250" required>
+                                <small class="text-muted">New tariff will be effective immediately</small>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100" 
+                                    onclick="return confirm('Change tariff? This will affect all future cost calculations.')">
+                                Update Tariff
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Current Info -->
+            <div class="col-md-7 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Tariff History</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Price (RWF/kWh)</th>
+                                        <th>Effective Date</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="tariff : ${tariffs}">
+                                        <td th:text="${tariff.pricePerKwh}"></td>
+                                        <td th:text="${#temporals.format(tariff.effectiveDate, 'yyyy-MM-dd')}"></td>
+                                        <td>
+                                            <span th:if="${tariff.current}" class="badge bg-success">Current</span>
+                                            <span th:if="${!tariff.current}" class="badge bg-secondary">Historical</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-12">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <h6>📌 How Tariffs Work:</h6>
+                        <ul class="small mb-0">
+                            <li>Tariff is applied to all new usage logs after effective date</li>
+                            <li>Existing usage records keep their original tariff</li>
+                            <li>Only one tariff can be active at a time</li>
+                            <li>Default tariff is 200 RWF/kWh</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
